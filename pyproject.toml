@@ -12,6 +12,14 @@ dependencies = [
     "jaxa-earth",
 ]
 
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v --tb=short"
+
 [tool.uv]
 [[tool.uv.index]]
 name = "jaxa"

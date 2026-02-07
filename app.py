@@ -327,6 +327,13 @@ def analyze_timeseries(dataset_name, collection, band, date_start, date_end, ppu
 
         # 空間統計
         ip_spatial = ip.calc_spatial_stats()
+
+        # ライブラリの date_id / timeseries 長さ不一致バグの回避
+        if ip_spatial.timeseries and "mean" in ip_spatial.timeseries:
+            n_actual = ip_spatial.timeseries["mean"].shape[0]
+            if ip_spatial.date_id and len(ip_spatial.date_id) != n_actual:
+                ip_spatial.date_id = ip_spatial.date_id[:n_actual]
+
         result_sp = ip_spatial.show_spatial_stats(output="png_buffer")
         spatial_image = None
         if hasattr(result_sp, "png_buffers_stats") and result_sp.png_buffers_stats:
@@ -618,4 +625,4 @@ def build_app():
 
 if __name__ == "__main__":
     app = build_app()
-    app.launch(theme=gr.themes.Soft())
+    app.launch(theme=gr.themes.Soft(), server_port=7861)
