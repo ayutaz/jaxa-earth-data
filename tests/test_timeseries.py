@@ -70,6 +70,22 @@ class TestAnalyzeTimeseries:
         assert len(df) == 0
         assert "エラー" in status
 
+    def test_clim_min_only_yields_empty_clim(self, mock_fetch, mock_image_process):
+        """clim_min のみ指定の場合、clim=[] になる。"""
+        mock_fetch.return_value = mock_image_process
+        app.analyze_timeseries(**_default_args(clim_min="10", clim_max=""))
+        ip_stats = mock_image_process.calc_temporal_stats.return_value
+        call_kwargs = ip_stats.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
+    def test_clim_max_only_yields_empty_clim(self, mock_fetch, mock_image_process):
+        """clim_max のみ指定の場合、clim=[] になる。"""
+        mock_fetch.return_value = mock_image_process
+        app.analyze_timeseries(**_default_args(clim_min="", clim_max="50"))
+        ip_stats = mock_image_process.calc_temporal_stats.return_value
+        call_kwargs = ip_stats.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
 
 # ---------------------------------------------------------------------------
 # バグ修正検証: date_id / timeseries 長さ不一致
@@ -181,4 +197,13 @@ class TestTimeseriesDateIdSync:
 
         mock_fetch.return_value = ip
         _, _, df, _ = app.analyze_timeseries(**_default_args())
+        assert len(df) == 0
+
+    def test_short_date_id_caught_by_error_handler(self, mock_fetch, mock_image_process_short_dates):
+        """date_id (2) < timeseries (3) の場合、df.index設定時にValueErrorが発生し
+        エラーハンドラーで捕捉される（既知の制限事項）。"""
+        mock_fetch.return_value = mock_image_process_short_dates
+        stat_img, spatial_img, df, status = app.analyze_timeseries(**_default_args())
+        # date_id[:len(df)] で len(df)=3, date_id=2件 → ValueError
+        assert "エラー" in status
         assert len(df) == 0

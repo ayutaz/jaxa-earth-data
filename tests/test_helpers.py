@@ -63,6 +63,32 @@ class TestFetchData:
         with pytest.raises(ValueError):
             app._fetch_data("col1", "band1", "", "", 4, "abc,30,145,45")
 
+    def test_bbox_empty_string(self):
+        with pytest.raises(ValueError):
+            app._fetch_data("col1", "band1", "", "", 4, "")
+
+    def test_bbox_spaces_only(self):
+        with pytest.raises(ValueError):
+            app._fetch_data("col1", "band1", "", "", 4, "   ")
+
+    @patch("app.je")
+    def test_bbox_with_extra_spaces(self, mock_je):
+        mock_ic = MagicMock()
+        mock_je.ImageCollection.return_value = mock_ic
+        mock_je.ImageProcess.return_value = MagicMock()
+
+        app._fetch_data("col1", "band1", "", "", 4, " 130 , 30 , 145 , 45 ")
+        mock_ic.filter_bounds.assert_called_once_with(bbox=[130.0, 30.0, 145.0, 45.0])
+
+    @patch("app.je")
+    def test_ppu_float_truncated_to_int(self, mock_je):
+        mock_ic = MagicMock()
+        mock_je.ImageCollection.return_value = mock_ic
+        mock_je.ImageProcess.return_value = MagicMock()
+
+        app._fetch_data("col1", "band1", "", "", 4.7, "130,30,145,45")
+        mock_ic.filter_resolution.assert_called_once_with(ppu=4)
+
 
 # ---------------------------------------------------------------------------
 # _png_bytes_to_pil
@@ -77,6 +103,18 @@ class TestPngBytesToPil:
         png = _make_png_bytes(16, 12)
         img = app._png_bytes_to_pil(png)
         assert img.size == (16, 12)
+
+    def test_none_input_raises(self):
+        with pytest.raises(Exception):
+            app._png_bytes_to_pil(None)
+
+    def test_empty_bytes_raises(self):
+        with pytest.raises(Exception):
+            app._png_bytes_to_pil(b"")
+
+    def test_corrupted_bytes_raises(self):
+        with pytest.raises(Exception):
+            app._png_bytes_to_pil(b"not a png at all")
 
 
 # ---------------------------------------------------------------------------

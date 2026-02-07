@@ -109,3 +109,29 @@ def mock_image_process_mismatched_dates():
     ip.calc_spatial_stats.return_value = ip_spatial
 
     return ip
+
+
+@pytest.fixture
+def mock_image_process_short_dates():
+    """date_id 2件、timeseries shape (3, 1) — date_id < timeseries の逆方向不一致用。"""
+    ip = MagicMock()
+
+    result_show = MagicMock()
+    result_show.png_buffers = [_make_png_bytes()]
+    ip.show_images.return_value = result_show
+
+    ip_stats = MagicMock()
+    ip_stats.show_images.return_value = result_show
+    ip.calc_temporal_stats.return_value = ip_stats
+
+    ip_spatial = MagicMock()
+    ip_spatial.timeseries = {"mean": np.array([[1.0], [2.0], [3.0]])}
+    ip_spatial.date_id = ["2021-07-01", "2021-07-02"]
+
+    result_sp = MagicMock()
+    result_sp.png_buffers_stats = [_make_png_bytes()]
+    ip_spatial.show_spatial_stats.return_value = result_sp
+
+    ip.calc_spatial_stats.return_value = ip_spatial
+
+    return ip

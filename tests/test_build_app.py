@@ -1,5 +1,6 @@
 """build_app, DATASETS 定義の検証テスト"""
 
+import re
 from unittest.mock import patch
 
 import gradio as gr
@@ -38,8 +39,51 @@ class TestDatasets:
         for name, ds in app.DATASETS.items():
             assert ds["clim"][0] <= ds["clim"][1], f"Dataset '{name}' clim[0] > clim[1]"
 
+    def test_collection_not_empty(self):
+        for name, ds in app.DATASETS.items():
+            assert ds["collection"], f"Dataset '{name}' has empty collection"
+
+    def test_band_not_empty(self):
+        for name, ds in app.DATASETS.items():
+            assert ds["band"], f"Dataset '{name}' has empty band"
+
+    def test_ppu_positive_integer(self):
+        for name, ds in app.DATASETS.items():
+            assert isinstance(ds["ppu"], int), f"Dataset '{name}' ppu is not int: {type(ds['ppu'])}"
+            assert ds["ppu"] > 0, f"Dataset '{name}' ppu must be positive: {ds['ppu']}"
+
+    def test_cmap_is_valid(self):
+        valid_cmaps = {"turbo", "ndvi", "spectral"}
+        for name, ds in app.DATASETS.items():
+            assert ds["cmap"] in valid_cmaps, f"Dataset '{name}' cmap '{ds['cmap']}' not in {valid_cmaps}"
+
+    def test_date_format_or_empty(self):
+        iso_pattern = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
+        for name, ds in app.DATASETS.items():
+            for key in ("date_start", "date_end"):
+                val = ds[key]
+                assert val == "" or iso_pattern.match(val), \
+                    f"Dataset '{name}' {key}='{val}' is not ISO8601 or empty"
+
+    def test_bbox_lon_lat_order(self):
+        for name, ds in app.DATASETS.items():
+            min_lon, min_lat, max_lon, max_lat = ds["bbox"]
+            assert min_lon <= max_lon, f"Dataset '{name}' bbox: min_lon > max_lon"
+            assert min_lat <= max_lat, f"Dataset '{name}' bbox: min_lat > max_lat"
+
 
 class TestBuildApp:
     def test_returns_blocks(self):
         result = app.build_app()
         assert isinstance(result, gr.Blocks)
+
+    def test_fill_defaults_returns_correct_count(self):
+        """_fill_defaults の戻り値が全データセットで9要素を返す。"""
+        for name in app.DATASET_NAMES:
+            result = app._fill_defaults(name)
+            assert len(result) == 9, f"Dataset '{name}' _fill_defaults returned {len(result)} items"
+
+    def test_fill_defaults_all_datasets_no_error(self):
+        """全データセットで _fill_defaults がエラーなく動作する。"""
+        for name in app.DATASET_NAMES:
+            app._fill_defaults(name)  # should not raise

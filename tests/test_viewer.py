@@ -119,3 +119,42 @@ class TestViewImages:
         _, status = app.view_images(**args)
         assert "MY_COL" in status
         assert "MY_BAND" in status
+
+    def test_clim_min_only_yields_empty_clim(self, mock_fetch):
+        """clim_min のみ指定の場合、clim=[] になる。"""
+        ip = MagicMock()
+        result_show = MagicMock()
+        result_show.png_buffers = [_make_png_bytes()]
+        ip.show_images.return_value = result_show
+        mock_fetch.return_value = ip
+
+        args = self._default_args(clim_min="10", clim_max="")
+        app.view_images(**args)
+        call_kwargs = ip.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
+    def test_clim_max_only_yields_empty_clim(self, mock_fetch):
+        """clim_max のみ指定の場合、clim=[] になる。"""
+        ip = MagicMock()
+        result_show = MagicMock()
+        result_show.png_buffers = [_make_png_bytes()]
+        ip.show_images.return_value = result_show
+        mock_fetch.return_value = ip
+
+        args = self._default_args(clim_min="", clim_max="50")
+        app.view_images(**args)
+        call_kwargs = ip.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
+    def test_empty_png_buffers(self, mock_fetch):
+        """png_buffers が空の場合、画像リストも空。"""
+        ip = MagicMock()
+        result_show = MagicMock()
+        result_show.png_buffers = []
+        ip.show_images.return_value = result_show
+        mock_fetch.return_value = ip
+
+        args = self._default_args()
+        images, status = app.view_images(**args)
+        assert images == []
+        assert "0 枚" in status

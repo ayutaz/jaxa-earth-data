@@ -104,3 +104,63 @@ class TestApplyMask:
         self._setup_mock(mock_fetch)
         _, _, status = app.apply_mask(**_default_args())
         assert "values_equal" in status
+
+    def test_mask_method_bits_equal(self, mock_fetch):
+        ip_data, ip_mask, ip_masked = self._setup_mock(mock_fetch)
+        app.apply_mask(**_default_args(mask_method="bits_equal"))
+        call_kwargs = ip_data.mask_images.call_args[1]
+        assert call_kwargs["method_query"] == "bits_equal"
+
+    def test_mask_values_empty_string(self, mock_fetch):
+        """mask_values が空文字列の場合、values=[] になる。"""
+        ip_data, ip_mask, ip_masked = self._setup_mock(mock_fetch)
+        app.apply_mask(**_default_args(mask_values=""))
+        call_kwargs = ip_data.mask_images.call_args[1]
+        assert call_kwargs["values"] == []
+
+    def test_mask_values_spaces_only(self, mock_fetch):
+        """mask_values がスペースのみの場合、values=[] になる。"""
+        ip_data, ip_mask, ip_masked = self._setup_mock(mock_fetch)
+        app.apply_mask(**_default_args(mask_values="   "))
+        call_kwargs = ip_data.mask_images.call_args[1]
+        assert call_kwargs["values"] == []
+
+    def test_mask_values_non_numeric_raises(self, mock_fetch):
+        """mask_values に非数値がある場合、エラーとして処理される。"""
+        self._setup_mock(mock_fetch)
+        img_before, img_after, status = app.apply_mask(**_default_args(mask_values="abc, 1"))
+        assert img_before is None
+        assert "エラー" in status
+
+    def test_clim_min_only_yields_empty_clim(self, mock_fetch):
+        """clim_min のみ指定の場合、clim=[] になる。"""
+        ip_data, ip_mask, ip_masked = self._setup_mock(mock_fetch)
+        app.apply_mask(**_default_args(clim_min="100", clim_max=""))
+        call_kwargs = ip_data.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
+    def test_clim_max_only_yields_empty_clim(self, mock_fetch):
+        """clim_max のみ指定の場合、clim=[] になる。"""
+        ip_data, ip_mask, ip_masked = self._setup_mock(mock_fetch)
+        app.apply_mask(**_default_args(clim_min="", clim_max="500"))
+        call_kwargs = ip_data.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
+    def test_empty_png_buffers_before(self, mock_fetch):
+        """マスク前画像のpng_buffersが空の場合、img_beforeはNone。"""
+        ip_data = MagicMock()
+        ip_mask = MagicMock()
+        result_empty = MagicMock()
+        result_empty.png_buffers = []
+        result_show = MagicMock()
+        result_show.png_buffers = [_make_png_bytes()]
+
+        ip_data.show_images.return_value = result_empty
+        ip_masked = MagicMock()
+        ip_masked.show_images.return_value = result_show
+        ip_data.mask_images.return_value = ip_masked
+
+        mock_fetch.side_effect = [ip_data, ip_mask]
+        img_before, img_after, status = app.apply_mask(**_default_args())
+        assert img_before is None
+        assert isinstance(img_after, Image.Image)

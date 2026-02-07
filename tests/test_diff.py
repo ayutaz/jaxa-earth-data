@@ -132,3 +132,17 @@ class TestAnalyzeDiff:
         assert calls[0][0][2] == "2020-07-01T00:00:00"
         # 期間2
         assert calls[1][0][2] == "2021-07-01T00:00:00"
+
+    def test_clim_min_only_yields_empty_clim(self, mock_fetch):
+        """clim_min のみ指定の場合、clim=[] になる。"""
+        ip1, ip2, ip1_avg, ip2_avg, ip_diff = self._setup_mock(mock_fetch)
+        app.analyze_diff(**_default_args(clim_min="10", clim_max=""))
+        call_kwargs = ip1_avg.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
+
+    def test_clim_max_only_yields_empty_clim(self, mock_fetch):
+        """clim_max のみ指定の場合、clim=[] になる。"""
+        ip1, ip2, ip1_avg, ip2_avg, ip_diff = self._setup_mock(mock_fetch)
+        app.analyze_diff(**_default_args(clim_min="", clim_max="300"))
+        call_kwargs = ip1_avg.show_images.call_args[1]
+        assert call_kwargs["clim"] == []
