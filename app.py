@@ -9,6 +9,7 @@ import traceback
 
 import gradio as gr
 import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -273,6 +274,55 @@ def _fill_defaults(dataset_name):
     )
 
 
+def _build_spatial_stats_chart(ip_spatial):
+    """show_spatial_stats のフォールバック: matplotlib で直接描画。
+
+    ライブラリ内部の date_id / timeseries 長さ不一致バグを回避するため、
+    matplotlib で直接グラフを描画して PIL Image を返す。
+    """
+    ts = ip_spatial.timeseries
+    if not ts or "mean" not in ts:
+        return None
+
+    dates = ip_spatial.date_id or [str(i) for i in range(ts["mean"].shape[0])]
+    mean_vals = ts["mean"]
+    std_vals = ts.get("std")
+
+    # 2D (n_times, n_bands) → 最初のバンドのみ
+    if mean_vals.ndim == 2:
+        mean_vals = mean_vals[:, 0]
+        if std_vals is not None and std_vals.ndim == 2:
+            std_vals = std_vals[:, 0]
+
+    # 長さ同期
+    n = min(len(dates), len(mean_vals))
+    dates = dates[:n]
+    mean_vals = mean_vals[:n]
+
+    fig, ax = plt.subplots()
+    x = range(n)
+    ax.errorbar(
+        x,
+        mean_vals,
+        yerr=std_vals[:n] if std_vals is not None else None,
+        fmt="ob-",
+        linewidth=2,
+        capsize=4,
+        elinewidth=1,
+    )
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(dates, rotation=90, ha="right")
+    ax.set_title(getattr(ip_spatial, "collection", ""))
+    ax.grid(color="gray", linestyle="--", linewidth=0.5)
+    fig.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png")
+    plt.close(fig)
+    buf.seek(0)
+    return Image.open(buf)
+
+
 # ---------------------------------------------------------------------------
 # Tab 1: コレクション検索
 # ---------------------------------------------------------------------------
@@ -328,16 +378,28 @@ def analyze_timeseries(dataset_name, collection, band, date_start, date_end, ppu
         # 空間統計
         ip_spatial = ip.calc_spatial_stats()
 
-        # ライブラリの date_id / timeseries 長さ不一致バグの回避
+        # ---- ワークアラウンド: date_id / timeseries 長さ双方向同期 ----
         if ip_spatial.timeseries and "mean" in ip_spatial.timeseries:
-            n_actual = ip_spatial.timeseries["mean"].shape[0]
-            if ip_spatial.date_id and len(ip_spatial.date_id) != n_actual:
-                ip_spatial.date_id = ip_spatial.date_id[:n_actual]
+            n_ts = ip_spatial.timeseries["mean"].shape[0]
+            n_dates = len(ip_spatial.date_id) if ip_spatial.date_id else 0
+            if n_dates != n_ts:
+                n_min = min(n_ts, n_dates) if n_dates > 0 else n_ts
+                ip_spatial.date_id = (
+                    ip_spatial.date_id or [f"T{i}" for i in range(n_ts)]
+                )[:n_min]
+                for key in list(ip_spatial.timeseries):
+                    arr = ip_spatial.timeseries[key]
+                    if hasattr(arr, "shape") and arr.shape[0] != n_min:
+                        ip_spatial.timeseries[key] = arr[:n_min]
 
-        result_sp = ip_spatial.show_spatial_stats(output="png_buffer")
+        # show_spatial_stats をフォールバック付きで呼び出し
         spatial_image = None
-        if hasattr(result_sp, "png_buffers_stats") and result_sp.png_buffers_stats:
-            spatial_image = _png_bytes_to_pil(result_sp.png_buffers_stats[0])
+        try:
+            result_sp = ip_spatial.show_spatial_stats(output="png_buffer")
+            if hasattr(result_sp, "png_buffers_stats") and result_sp.png_buffers_stats:
+                spatial_image = _png_bytes_to_pil(result_sp.png_buffers_stats[0])
+        except (ValueError, Exception):
+            spatial_image = _build_spatial_stats_chart(ip_spatial)
 
         # timeseries データをテーブル化
         ts = ip_spatial.timeseries

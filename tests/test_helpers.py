@@ -1,4 +1,4 @@
-"""_fetch_data, _png_bytes_to_pil, _fill_defaults のテスト"""
+"""_fetch_data, _png_bytes_to_pil, _fill_defaults, _build_spatial_stats_chart のテスト"""
 
 import io
 from unittest.mock import MagicMock, patch
@@ -142,3 +142,82 @@ class TestFillDefaults:
     def test_unknown_dataset_raises(self):
         with pytest.raises(KeyError):
             app._fill_defaults("存在しないデータセット")
+
+
+# ---------------------------------------------------------------------------
+# _build_spatial_stats_chart
+# ---------------------------------------------------------------------------
+class TestBuildSpatialStatsChart:
+    def test_returns_pil_image(self):
+        ip = MagicMock()
+        ip.timeseries = {"mean": np.array([[1.0], [2.0], [3.0]])}
+        ip.date_id = ["d1", "d2", "d3"]
+        ip.collection = "test"
+
+        result = app._build_spatial_stats_chart(ip)
+        assert isinstance(result, Image.Image)
+
+    def test_with_std(self):
+        ip = MagicMock()
+        ip.timeseries = {
+            "mean": np.array([[1.0], [2.0], [3.0]]),
+            "std": np.array([[0.1], [0.2], [0.3]]),
+        }
+        ip.date_id = ["d1", "d2", "d3"]
+        ip.collection = "test"
+
+        result = app._build_spatial_stats_chart(ip)
+        assert isinstance(result, Image.Image)
+
+    def test_1d_arrays(self):
+        ip = MagicMock()
+        ip.timeseries = {"mean": np.array([1.0, 2.0, 3.0])}
+        ip.date_id = ["d1", "d2", "d3"]
+        ip.collection = "test"
+
+        result = app._build_spatial_stats_chart(ip)
+        assert isinstance(result, Image.Image)
+
+    def test_empty_timeseries_returns_none(self):
+        ip = MagicMock()
+        ip.timeseries = {}
+        ip.date_id = []
+
+        result = app._build_spatial_stats_chart(ip)
+        assert result is None
+
+    def test_no_mean_returns_none(self):
+        ip = MagicMock()
+        ip.timeseries = {"std": np.array([0.1, 0.2])}
+        ip.date_id = ["d1", "d2"]
+
+        result = app._build_spatial_stats_chart(ip)
+        assert result is None
+
+    def test_none_timeseries_returns_none(self):
+        ip = MagicMock()
+        ip.timeseries = None
+        ip.date_id = []
+
+        result = app._build_spatial_stats_chart(ip)
+        assert result is None
+
+    def test_mismatched_lengths(self):
+        """date_id と mean の長さが異なっても min で同期して描画する。"""
+        ip = MagicMock()
+        ip.timeseries = {"mean": np.array([1.0, 2.0, 3.0, 4.0, 5.0])}
+        ip.date_id = ["d1", "d2", "d3"]
+        ip.collection = "test"
+
+        result = app._build_spatial_stats_chart(ip)
+        assert isinstance(result, Image.Image)
+
+    def test_no_date_id(self):
+        """date_id が None の場合、数値インデックスを使って描画する。"""
+        ip = MagicMock()
+        ip.timeseries = {"mean": np.array([1.0, 2.0, 3.0])}
+        ip.date_id = None
+        ip.collection = "test"
+
+        result = app._build_spatial_stats_chart(ip)
+        assert isinstance(result, Image.Image)

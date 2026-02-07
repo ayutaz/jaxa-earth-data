@@ -199,11 +199,44 @@ class TestTimeseriesDateIdSync:
         _, _, df, _ = app.analyze_timeseries(**_default_args())
         assert len(df) == 0
 
-    def test_short_date_id_caught_by_error_handler(self, mock_fetch, mock_image_process_short_dates):
-        """date_id (2) < timeseries (3) の場合、df.index設定時にValueErrorが発生し
-        エラーハンドラーで捕捉される（既知の制限事項）。"""
+    def test_short_date_id_synced(self, mock_fetch, mock_image_process_short_dates):
+        """date_id (2) < timeseries (3) の場合、両方が min(2,3)=2 に切り詰められる。"""
         mock_fetch.return_value = mock_image_process_short_dates
+        ip_spatial = mock_image_process_short_dates.calc_spatial_stats.return_value
+
         stat_img, spatial_img, df, status = app.analyze_timeseries(**_default_args())
-        # date_id[:len(df)] で len(df)=3, date_id=2件 → ValueError
-        assert "エラー" in status
-        assert len(df) == 0
+
+        # date_id と timeseries が2件に同期されること
+        assert len(ip_spatial.date_id) == 2
+        assert ip_spatial.timeseries["mean"].shape[0] == 2
+        assert "時系列統計完了" in status
+
+    def test_show_spatial_stats_fallback(self, mock_fetch, mock_image_process_show_spatial_raises):
+        """show_spatial_stats が ValueError を発生させた場合、フォールバックで描画する。"""
+        mock_fetch.return_value = mock_image_process_show_spatial_raises
+        stat_img, spatial_img, df, status = app.analyze_timeseries(**_default_args())
+
+        assert isinstance(spatial_img, Image.Image)
+        assert "時系列統計完了" in status
+
+    def test_show_spatial_stats_fallback_no_timeseries(self, mock_fetch):
+        """show_spatial_stats がエラー、timeseries も空の場合は spatial_image=None。"""
+        ip = MagicMock()
+        result_show = MagicMock()
+        result_show.png_buffers = [_make_png_bytes()]
+        ip.show_images.return_value = result_show
+
+        ip_stats = MagicMock()
+        ip_stats.show_images.return_value = result_show
+        ip.calc_temporal_stats.return_value = ip_stats
+
+        ip_spatial = MagicMock()
+        ip_spatial.timeseries = {}
+        ip_spatial.date_id = []
+        ip_spatial.show_spatial_stats.side_effect = ValueError("empty")
+        ip.calc_spatial_stats.return_value = ip_spatial
+
+        mock_fetch.return_value = ip
+        stat_img, spatial_img, df, status = app.analyze_timeseries(**_default_args())
+        assert spatial_img is None
+        assert "時系列統計完了" in status

@@ -135,3 +135,30 @@ def mock_image_process_short_dates():
     ip.calc_spatial_stats.return_value = ip_spatial
 
     return ip
+
+
+@pytest.fixture
+def mock_image_process_show_spatial_raises():
+    """show_spatial_stats が ValueError を発生させる — フォールバック検証用。"""
+    ip = MagicMock()
+
+    result_show = MagicMock()
+    result_show.png_buffers = [_make_png_bytes()]
+    ip.show_images.return_value = result_show
+
+    ip_stats = MagicMock()
+    ip_stats.show_images.return_value = result_show
+    ip.calc_temporal_stats.return_value = ip_stats
+
+    ip_spatial = MagicMock()
+    ip_spatial.timeseries = {
+        "mean": np.array([[1.0], [2.0], [3.0]]),
+        "std": np.array([[0.1], [0.2], [0.3]]),
+    }
+    ip_spatial.date_id = ["2021-07-01", "2021-07-02", "2021-07-03"]
+    ip_spatial.collection = "test_collection"
+    ip_spatial.show_spatial_stats.side_effect = ValueError("shape mismatch")
+
+    ip.calc_spatial_stats.return_value = ip_spatial
+
+    return ip
