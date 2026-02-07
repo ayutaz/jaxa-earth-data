@@ -1,0 +1,21 @@
+[project]
+name = "jaxa-earth-data"
+version = "0.1.0"
+description = "JAXA Earth Data Gradio Viewer"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "gradio",
+    "matplotlib",
+    "pandas",
+    "numpy",
+    "jaxa-earth",
+]
+
+[tool.uv]
+[[tool.uv.index]]
+name = "jaxa"
+url = "https://data.earth.jaxa.jp/api/python/repository/"
+
+[tool.uv.sources]
+jaxa-earth = { index = "jaxa" }
