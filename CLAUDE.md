@@ -9,15 +9,14 @@ JAXAが保有するCOG/STAC形式の衛星データにPythonからアクセス�
 
 ## セットアップ
 
+Python 3.13 + uv で管理。JAXA インデックスは `pyproject.toml` の `[tool.uv]` に設定済み。
+
 ```bash
-# インストール（JAXA独自リポジトリから）
-pip install --extra-index-url https://data.earth.jaxa.jp/api/python/repository/ jaxa-earth
+# 依存インストール（開発用含む）
+uv sync --dev
 
-# バージョン指定インストール
-pip install --extra-index-url https://data.earth.jaxa.jp/api/python/repository/ jaxa-earth==0.1.5
-
-# 依存ライブラリ: matplotlib, requests（自動インストール）
-# Python 3.8.10で開発・検証済み
+# アプリ起動
+uv run python app.py
 ```
 
 インストール確認:
@@ -93,8 +92,15 @@ ip.show_images(cmap="ndvi", clim=[min, max])
 ## 統合環境
 
 - **QGIS**: `show_images_qgis()`を使用（`show_images()`の代わり）、QGIS 3.10.6以降
-- **Google Colab**: Google Driveマウント経由で使用
-- **Claude Desktop MCP**: `mcp_server.py`でローカルMCPサーバーとして統合可能
+
+## CI
+
+GitHub Actions で `push`/`pull_request` (main) 時に自動テスト実行。
+
+```bash
+# ローカルでテスト
+uv run pytest tests/ -v
+```
 
 ## API リファレンス
 
